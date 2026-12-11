@@ -108,7 +108,7 @@ export function makeCar(kind, o = {}) {
 			const sw = new THREE.Group(); sw.position.set(0.36, 0.83, 0.47); sw.rotation.x = -0.42; cp.add(sw); out.steering = sw;
 			sw.add(new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.018, 8, 28), softM)); box(0.3, 0.035, 0.02, softM, 0, 0, 0, sw); box(0.035, 0.16, 0.02, softM, 0, -0.08, 0, sw);
 			for (const sx of [-1, 1]) { const pl = box(0.06, 0.6, 0.06, dashM, sx * 0.71, 1.0, 0.7, cp); pl.rotation.x = -0.92; pl.rotation.z = sx * 0.18; }
-			box(1.42, 0.05, 0.07, dashM, 0, 1.2, 0.3, cp);                                                  // roof lining
+                                                  // roof lining
 		}
 		if (o.police) {
 			// light bar, push bar, livery

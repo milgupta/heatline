@@ -133,7 +133,7 @@ function buildingMaterial() {
 }
 
 export function buildWorld(scene, quality) {
-	const hi = quality !== "low", world = { lamps: [], update: null, cams: [], signs: [] };
+	const hi = quality !== "low", world = { lamps: [], update: null, cams: [], signs: [], flares: [] };
 	const glow = glowTex();
 
 	// ---- sky ----
@@ -244,7 +244,7 @@ export function buildWorld(scene, quality) {
 	LAMPCOL.forEach((c, k) => { if (!heads[k].length) return;
 		scene.add(inst(headGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(2.6), toneMapped: false }), heads[k]));
 		const pm = inst(flat, new THREE.MeshBasicMaterial({ map: poolTex, color: new THREE.Color(c).multiplyScalar(0.5), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }), pools[k]); pm.renderOrder = 2; scene.add(pm);
-		const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(flare[k], 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ map: glow, color: c, size: k === 2 ? 2.1 : 2.8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 })); p.frustumCulled = false; scene.add(p); });
+		const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(flare[k], 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ map: glow, color: c, size: k === 2 ? 2.1 : 2.8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 })); p.frustumCulled = false; scene.add(p); world.flares.push(p); });
 	// neon bleeding onto the wet road
 	{ const m = inst(flat, new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, opacity: 0.55 }), streak, { colors: streakCol }); m.renderOrder = 2; scene.add(m); }
 
@@ -317,7 +317,7 @@ export function buildWorld(scene, quality) {
 	}
 
 	// ---- trackside cameras for the cinematic view ----
-	for (let s = 60; s < LENGTH; s += 170) { const sd = (s / 170) % 2 < 1 ? 1 : -1, tun = s > TUNNEL[0] && s < TUNNEL[1]; frame(s, sd * (tun ? ROADW - 0.6 : ROADW + 3.5), F); world.cams.push({ s, x: F.x, y: F.y + Math.max(0, ground(s, 0)) + (tun ? 1.2 : 1.4 + rnd(s) * 7), z: F.z }); }
+	for (let s = 60; s < LENGTH; s += 170) { const sd = (s / 170) % 2 < 1 ? 1 : -1, tun = s > TUNNEL[0] && s < TUNNEL[1]; frame(s, sd * (tun ? ROADW - 0.6 : ROADW + 5.5), F); world.cams.push({ s, x: F.x, y: F.y + Math.max(0, ground(s, 0)) + (tun ? 1.2 : 2.2 + rnd(s) * 7), z: F.z }); }
 
 	world.update = (t, cam) => { sky.position.copy(cam.position); sky.material.uniforms.uT.value = t; bMat.uniforms.uT.value = t; waterN.offset.set(t * 0.004, t * 0.007); const on = Math.sin(t * 5) > 0; for (const b of world.signs) b.visible = on; };
 	world.finish = finish; world.lamps.sort((a, b) => a.s - b.s);
