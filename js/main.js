@@ -180,7 +180,7 @@ function readInput() {
 }
 // Handling. The car has a heading and, separately, a direction of travel. The front wheels turn the heading; the tyres then pull
 // the direction of travel round to match, but only as hard as grip allows. Ask for more than that and the car slides.
-const WB = 2.7, GRIP = 32, LOCK = 1.12, POWER = 420, DRAG = 0.000709, GEARS = [0, 19, 31, 43, 55, 67, 79, 92];
+const WB = 2.7, GRIP = 36, LOCK = 1.12, POWER = 420, DRAG = 0.000709, GEARS = [0, 19, 31, 43, 55, 67, 79, 92];
 function stepPlayer(dt) {
 	const k = curvature(P.s), sp = Math.abs(P.V), boosting = inp.nitro && P.nitro > 0.02 && inp.gas > 0 && !P.air;
 	if (boosting) P.nitro = Math.max(0, P.nitro - 0.24 * dt); P.boost += ((boosting ? 1 : 0) - P.boost) * Math.min(1, dt * 7); P.shiftT = Math.max(0, (P.shiftT || 0) - dt);
