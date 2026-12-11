@@ -33,9 +33,9 @@ const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t
 export const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 // Corners: [where, how far it turns (radians, + is left), over how many metres]
-const KINKS = [[520, 0.85, 185], [880, -0.9, 190], [1260, 0.8, 175], [1610, -0.75, 170], [5620, 0.7, 155], [5830, -0.8, 165], [6480, 0.65, 150], [6700, -0.7, 155], [6920, 0.3, 120]];
+const KINKS = [[520, 0.85, 255], [880, -0.9, 270], [1260, 0.8, 240], [1610, -0.75, 225], [5620, 0.7, 210], [5830, -0.8, 240], [6480, 0.65, 195], [6700, -0.7, 210], [6920, 0.3, 120]];
 function heading(s) {
-	let m = 0.5; m = mix(m, 0.3, ss(1750, 2050, s)); m = mix(m, 0.24, ss(3900, 4100, s)); m = mix(m, 0.4, ss(5250, 5450, s)); m = mix(m, 0.02, ss(6980, 7250, s));
+	let m = 0.3; m = mix(m, 0.3, ss(1750, 2050, s)); m = mix(m, 0.24, ss(3900, 4100, s)); m = mix(m, 0.25, ss(5250, 5450, s)); m = mix(m, 0.02, ss(6980, 7250, s));
 	let h = m * (0.55 * Math.sin(s / 330) + 0.33 * Math.sin(s / 141 + 1.3) + 0.16 * Math.sin(s / 67 + 0.5));
 	for (const [c, a, l] of KINKS) h += a * ss(c - l / 2, c + l / 2, s);
 	return h;

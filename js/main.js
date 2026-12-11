@@ -180,7 +180,7 @@ function readInput() {
 }
 // Handling. The car has a heading and, separately, a direction of travel. The front wheels turn the heading; the tyres then pull
 // the direction of travel round to match, but only as hard as grip allows. Ask for more than that and the car slides.
-const WB = 2.7, GRIP = 28, LOCK = 1.9, POWER = 420, DRAG = 0.000709, GEARS = [0, 19, 31, 43, 55, 67, 79, 92];
+const WB = 2.7, GRIP = 32, LOCK = 1.12, POWER = 420, DRAG = 0.000709, GEARS = [0, 19, 31, 43, 55, 67, 79, 92];
 function stepPlayer(dt) {
 	const k = curvature(P.s), sp = Math.abs(P.V), boosting = inp.nitro && P.nitro > 0.02 && inp.gas > 0 && !P.air;
 	if (boosting) P.nitro = Math.max(0, P.nitro - 0.24 * dt); P.boost += ((boosting ? 1 : 0) - P.boost) * Math.min(1, dt * 7); P.shiftT = Math.max(0, (P.shiftT || 0) - dt);
@@ -194,18 +194,18 @@ function stepPlayer(dt) {
 	let g = P.gear || 1; if (sp > GEARS[g] && g < 7) { g++; P.shiftT = 0.13; sound.shift(); } else if (g > 1 && sp < GEARS[g - 1] * 0.88) g--; P.gear = g;
 	P.rpm = clamp(sp / GEARS[g], 0.12, 1) * (0.7 + 0.3 * inp.gas) + P.boost * 0.06;
 	// steering: lock shrinks with speed so that full lock asks for a little more than the tyres can give
-	const lock = Math.min(0.55, (GRIP * WB / Math.max(sp * sp, 30)) * (inp.hand ? 2.6 : LOCK)), target = inp.steer * lock, unwind = Math.abs(target) < Math.abs(P.delta) || target * P.delta < 0;
+	const lock = Math.min(0.55, (GRIP * WB / Math.max(sp * sp, 30)) * (inp.hand ? 2.4 : LOCK)), target = inp.steer * lock, unwind = Math.abs(target) < Math.abs(P.delta) || target * P.delta < 0;
 	P.delta = (P.delta || 0) + (target - (P.delta || 0)) * Math.min(1, dt * (unwind ? 10 : 3.4)); P.steer = clamp(P.delta / Math.max(lock, 1e-4), -1, 1);
 	const beta = P.psi - P.th, sdot = P.V * Math.cos(P.th) / (1 + k * P.d), sdot0 = sdot;
 	let yaw = (P.V / WB) * P.delta * (P.air ? 0.15 : 1) - beta * (inp.hand ? 0.5 : 1.7) * Math.min(1, sp / 8);       // wheels turn it; it also wants to straighten along its travel
 	if (Math.abs(inp.steer) < 0.05 && !P.air) yaw -= P.psi * 0.3 + k * sdot0 * 0.5;                                       // hands off, it holds its lane through gentle bends; real corners still need you
 	P.psi += (yaw + k * sdot) * dt; P.th += k * sdot * dt;
-	const grip = P.air ? 1.5 : inp.hand ? GRIP * 0.38 : GRIP, maxTurn = grip / Math.max(sp, 5), want = beta * 9, turn = clamp(want, -maxTurn, maxTurn); P.th += turn * dt;
+	const grip = P.air ? 1.5 : inp.hand ? GRIP * 0.45 : GRIP, maxTurn = grip / Math.max(sp, 5), want = beta * 9, turn = clamp(want, -maxTurn, maxTurn); P.th += turn * dt;
 	P.slide = P.air ? 0 : clamp((Math.abs(want) - maxTurn) / maxTurn, 0, 1) * Math.min(1, sp / 15); P.latG = turn * sp / GRIP;
 	if (!P.drift && Math.abs(beta) > 0.12 && sp > 14 && !P.air) P.drift = true;
 	if (P.drift && (Math.abs(beta) < 0.05 || sp < 8)) { if (P.driftT > 0.7) { const pts = Math.round(P.driftT * 240); score += pts; pop("DRIFT", "+" + pts); } P.drift = false; P.driftT = 0; }
 	if (P.drift) { P.driftT += dt; P.nitro = Math.min(1, P.nitro + 0.06 * dt); }
-	if (!P.air) P.V -= Math.sign(P.V) * Math.min(sp, GRIP * Math.min(1, Math.abs(Math.sin(beta)) * 2.2) * 0.5 * dt);          // sliding sideways scrubs speed
+	if (!P.air) P.V -= Math.sign(P.V) * Math.min(sp, (GRIP * Math.min(1, Math.abs(Math.sin(beta)) * 2.2) * 0.3 + (sp > 22 ? P.steer * P.steer * 2.4 : 0)) * dt);   // sliding sideways, or leaning on the front tyres, scrubs speed
 	P.psi = clamp(P.psi, -1.35, 1.35); P.th = clamp(P.th, -1.25, 1.25);
 	P.s = Math.max(1, P.s + sdot * dt); P.d += P.V * Math.sin(P.th) * dt; P.vd = P.V * Math.sin(P.th);
 	// walls
@@ -215,6 +215,7 @@ function stepPlayer(dt) {
 		// the barrier turns you along it instead of holding you: you keep most of your speed and can drive off it
 		if (vl > 0) { P.th = 0; if (P.psi * side > 0) P.psi = 0; if (P.delta * side > 0) P.delta *= 0.9; }
 		if (sp > 8) { P.scrape = 1; P.V -= P.V * 0.14 * dt; frame(P.s, P.d + side * 0.9, F2); fx.sparks(F2.x, F2.y + P.y + 0.5, F2.z, Math.sin(F2.h) * P.V * 0.7, Math.cos(F2.h) * P.V * 0.7, 2); } }
+	P.vd = P.V * Math.sin(P.th);
 	// ramps, the gap, and flight
 	const g0 = ground(P.s, P.d);
 	if (P.air) { P.vy -= 24 * dt; P.y += P.vy * dt; P.airT += dt;
@@ -256,8 +257,8 @@ const fmt = (t) => Math.floor(t / 60) + ":" + (t % 60 < 10 ? "0" : "") + (t % 60
 function step(dt) {
 	readInput(); stepPlayer(dt); if (mode !== "run") return;
 	stepTraffic(dt); for (const u of units) stepUnit(u, dt); for (const b of blocks) if (b.crashed) { b.V = Math.max(0, b.V - 12 * dt); b.s += b.V * dt; b.vd *= 1 - 2 * dt; b.d = clamp(b.d + b.vd * dt, -ROADW, ROADW); b.spin = (b.spin || 0) + (b.spinV || 0) * dt; b.spinV *= 1 - 1.5 * dt; }
-	collisions(); if (mode !== "run") return; scoring(dt); runT += dt;
-	const th0 = P.th; P.th = Math.asin(clamp(P.vd / Math.max(9, Math.abs(P.V)), -0.9, 0.9)) * (P.V < 0 ? -1 : 1); P.psi += (P.th - th0) * 0.55;
+	const vd0 = P.vd; collisions(); if (mode !== "run") return; scoring(dt); runT += dt;
+	if (Math.abs(P.vd - vd0) > 1e-4) { const th0 = P.th; P.th = Math.asin(clamp(P.vd / Math.max(9, Math.abs(P.V)), -0.9, 0.9)) * (P.V < 0 ? -1 : 1); P.psi += (P.th - th0) * 0.55; }   // only a hit from another car knocks you off line
 	units = units.filter((u) => { if ((u.state !== "chase" && u.s < P.s - 170) || u.gone) { u.active = false; u.car.g.visible = false; u.commit = false; u.gone = false; return false; } return true; });
 	const chasing = units.filter((u) => u.state === "chase").length; spawnT -= dt; if (spawnT <= 0 && chasing < maxUnits() && !jumped) { spawnUnit(); spawnT = rand(6, 10); }
 	if (Math.random() < 0.5) spawnTraffic(); if (Math.random() < 0.03) updateBlocks();
