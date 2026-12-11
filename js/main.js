@@ -154,12 +154,12 @@ function impactFx(a, b, sev) { frame((a.s + b.s) / 2, (a.d + b.d) / 2, F2); fx.s
 function collisions() {
 	if (P.y - Math.max(0, ground(P.s, P.d)) < 1.3) {
 		const pv0 = Math.abs(P.vd);
-		for (const o of [...traffic, ...blocks]) { const h = overlap(P, o); if (!h) continue; const r = resolve(P, o, h); if (r.sev < 1.5) continue; P.hp -= Math.max(0, r.sev - (r.side ? 3 : 5)) * (r.side ? 0.85 : 0.6) * (o.mass > 3 ? 1.3 : 1); crashTraffic(o, r.sev * (r.side ? 1.6 : 1)); if (o.blockS) { o.crashed = true; o.spinV = rand(-3, 3); }
+		for (const o of [...traffic, ...blocks]) { const h = overlap(P, o); if (!h) continue; const r = resolve(P, o, h); if (r.sev < 1.5) continue; P.hp -= Math.max(0, r.sev - (r.side ? 3 : 6)) * (r.side ? 0.5 : 0.4) * (o.mass > 3 ? 1.3 : 1); crashTraffic(o, r.sev * (r.side ? 1.6 : 1)); if (o.blockS) { o.crashed = true; o.spinV = rand(-3, 3); }
 			impactFx(P, o, r.sev); sound.crash(r.sev / 30); shake = Math.max(shake, Math.min(1, r.sev / 28)); hitFlash = Math.min(1, r.sev / 25); combo = 0; }
 		for (const u of units) { if (u.state === "fall") continue; const h = overlap(P, u); if (!h) continue; const uv0 = Math.abs(u.vd), r = resolve(P, u, h); if (r.sev < 1.2) continue; const mine = pv0 > uv0 + 0.4;
 			if (u.state !== "chase") { P.hp -= Math.max(0, r.sev - 5) * 0.5; }
-			else if (r.side) { P.hp -= r.sev * (mine ? 0.25 : 0.9); hurtUnit(u, r.sev * (mine ? 4 : 0.5), "got shunted"); if (mine && r.sev > 2) { u.knock = 0.8; score += 150; pop("SHUNT", "+150"); } else { u.cool = rand(3, 4.6); u.backT = 1.0; } lastHurt = runT; }
-			else { P.hp -= r.sev * 0.45; hurtUnit(u, r.sev * (r.dir > 0 ? 0.8 : 0.7), r.dir > 0 ? "got rear-ended" : "ate your bumper"); }
+			else if (r.side) { P.hp -= r.sev * (mine ? 0.2 : 0.62); hurtUnit(u, r.sev * (mine ? 4 : 0.5), "got shunted"); if (mine && r.sev > 2) { u.knock = 0.8; score += 150; pop("SHUNT", "+150"); } else { u.cool = rand(3, 4.6); u.backT = 1.0; } lastHurt = runT; }
+			else { P.hp -= r.sev * 0.3; hurtUnit(u, r.sev * (r.dir > 0 ? 0.8 : 0.7), r.dir > 0 ? "got rear-ended" : "ate your bumper"); }
 			impactFx(P, u, r.sev); sound.crash(r.sev / 22); shake = Math.max(shake, Math.min(1, r.sev / 16)); hitFlash = Math.min(1, r.sev / 16); }
 	}
 	for (const u of units) { if (u.state === "fall") continue; for (const o of [...traffic, ...blocks]) { const h = overlap(u, o); if (!h) continue; const r = resolve(u, o, h); if (r.sev < 2) continue; crashTraffic(o, r.sev * 1.5); if (o.blockS) o.crashed = true; hurtUnit(u, r.sev * (r.side ? 2 : 2.6), o.kind === "truck" ? "met a truck" : "hit traffic"); impactFx(u, o, r.sev); if (Math.abs(P.s - u.s) < 80) sound.crash(r.sev / 40); }
@@ -198,7 +198,7 @@ function stepPlayer(dt) {
 	// walls
 	const lim = ROADW - P.wid / 2 - 0.05; P.scrape = Math.max(0, P.scrape - dt * 4);
 	if (Math.abs(P.d) > lim) { const side = Math.sign(P.d), vl = P.V * Math.sin(P.th) * side; P.d = side * lim;
-		if (vl > 0) { if (vl > 2.5) { P.hp -= Math.max(0, vl - 6) * 0.55; sound.crash(vl / 22); shake = Math.max(shake, Math.min(0.8, vl / 20)); hitFlash = Math.max(hitFlash, Math.min(1, vl / 26)); combo = 0; } P.V *= 1 - Math.min(0.3, vl * 0.014); P.th = -P.th * 0.22; P.psi *= 0.45; }
+		if (vl > 0) { if (vl > 2.5) { P.hp -= Math.max(0, vl - 7) * 0.3; sound.crash(vl / 22); shake = Math.max(shake, Math.min(0.8, vl / 20)); hitFlash = Math.max(hitFlash, Math.min(1, vl / 26)); combo = 0; } P.V *= 1 - Math.min(0.3, vl * 0.014); P.th = -P.th * 0.22; P.psi *= 0.45; }
 		if (sp > 8) { P.scrape = 1; P.V -= sp * 0.12 * dt; frame(P.s, P.d + side * 0.9, F2); fx.sparks(F2.x, F2.y + P.y + 0.5, F2.z, Math.sin(F2.h) * P.V * 0.7, Math.cos(F2.h) * P.V * 0.7, 3); } }
 	// ramps, the gap, and flight
 	const g0 = ground(P.s, P.d);
@@ -231,7 +231,7 @@ function fail(kind, why) { if (mode !== "run") return; mode = "over"; failCount+
 	const names = { BUSTED: "Busted", WRECKED: "Wrecked", SHORT: "Came up short", FELL: "In the harbor" };
 	$("over-k").textContent = "The run ends in " + DISTRICTS[district].name; $("over-h").textContent = names[kind]; $("over-p").textContent = why; $("rank").hidden = true; $("stats").innerHTML = ""; $("retry").textContent = "Retry from " + DISTRICTS[checkpoint].name; $("retry").hidden = false; $("restart").textContent = "Start over";
 	setTimeout(() => { $("over").hidden = false; document.exitPointerLock && document.exitPointerLock(); }, 900); }
-function win() { if (won) return; won = true; mode = "won"; const dmg = Math.round(100 - P.hp), total = Math.round(score + Math.max(0, 200 - runT) * 60 + P.hp * 40);
+function win() { if (won) return; won = true; mode = "won"; const dmg = Math.round(100 - P.hp), total = Math.max(0, Math.round(score + Math.max(0, 200 - runT) * 60 + P.hp * 40 - failCount * 5000));
 	let best = 0; try { best = +(localStorage.getItem("heatline-best") || 0); if (total > best) localStorage.setItem("heatline-best", total); } catch (e) {}
 	const rank = total > 52000 ? "S" : total > 40000 ? "A" : total > 30000 ? "B" : "C";
 	radio("We lost him. All units stand down."); pop("ESCAPED", "City limit", true);
@@ -253,7 +253,7 @@ function step(dt) {
 	// boxed in
 	const pinned = P.V < 7 && units.some((u) => u.state === "chase" && Math.abs(u.s - P.s) < 10 && Math.abs(u.d - P.d) < 5.5); bustT = pinned ? bustT + dt : Math.max(0, bustT - dt * 0.7);
 	if (bustT > 2.4) return fail("BUSTED", "They boxed you in. Keep moving: a unit can only stop you when you are slow.");
-	if (P.hp < hpSeen - 0.01) lastHurt = runT; if (runT - lastHurt > 5 && P.hp < 70) P.hp = Math.min(70, P.hp + 2.2 * dt); hpSeen = P.hp;
+	if (P.hp < hpSeen - 0.01) lastHurt = runT; if (runT - lastHurt > 3.5 && P.hp < 80) P.hp = Math.min(80, P.hp + 4 * dt); hpSeen = P.hp;
 	if (P.hp <= 0) return fail("WRECKED", "The car is finished. Traffic and walls cost you more than the units did.");
 	if (P.s >= FINISH) win();
 }
