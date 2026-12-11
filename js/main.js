@@ -293,7 +293,7 @@ function updateCamera(dt, t) {
 	hero.cockpit.visible = v === 3; hero.cabin.visible = v !== 3; for (const f of world.flares) f.visible = v !== 4; if (v === 4) hero.headSpill.visible = false;
 	if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
 	// lights that travel with you
-	const fx_ = Math.sin(yawCar), fz = Math.cos(yawCar); head.position.set(px + fx_ * 1.6, py + 0.75, pz + fz * 1.6); head.target.position.set(px + fx_ * 40, py - 0.5, pz + fz * 40);
+	const fx_ = Math.sin(yawCar), fz = Math.cos(yawCar); head.position.set(px + fx_ * 1.6, py + 0.75, pz + fz * 1.6); head.target.position.set(px + fx_ * 40, py - 0.5, pz + fz * 40); head.intensity = v === 4 ? 70 : 300;
 	moon.position.set(px - 28, py + 52, pz + 34); moon.target.position.set(px, py, pz);
 	let li = 0; for (const l of world.lamps) { if (l.s < P.s - 14) continue; if (li >= lampLights.length || l.s > P.s + 150) break; const L = lampLights[li++]; L.position.set(l.x, l.y, l.z); L.color.setHex(l.kind === 0 ? 0xfff0d8 : l.kind === 1 ? 0xffa040 : 0xbfe6ff); L.intensity = l.tunnel ? 90 : 120; } for (; li < lampLights.length; li++) lampLights[li].intensity = 0;
 	let near = null; for (const u of [...units, ...blocks.filter((b) => b.shown)]) if ((u.state === "chase" || u.state === "stop" || u.blockS) && (!near || Math.abs(u.s - P.s) < Math.abs(near.s - P.s))) near = u;

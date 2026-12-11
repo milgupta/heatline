@@ -165,11 +165,11 @@ export function buildWorld(scene, quality) {
 	});
 	const wet = canvasTex(512, 512, (x, w, h) => {
 		x.fillStyle = "rgb(120,120,120)"; x.fillRect(0, 0, w, h);
-		for (let i = 0; i < 46; i++) { const px = Math.random() * w, py = Math.random() * h, r = 20 + Math.random() * 80, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, "rgba(14,14,14,.95)"); g.addColorStop(0.6, "rgba(20,20,20,.7)"); g.addColorStop(1, "rgba(20,20,20,0)"); x.fillStyle = g; x.beginPath(); x.ellipse(px, py, r, r * (0.4 + Math.random() * 0.5), Math.random() * 3, 0, 7); x.fill(); }
+		for (let i = 0; i < 46; i++) { const px = Math.random() * w, py = Math.random() * h, r = 20 + Math.random() * 80, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, "rgba(52,52,52,.95)"); g.addColorStop(0.6, "rgba(56,56,56,.7)"); g.addColorStop(1, "rgba(56,56,56,0)"); x.fillStyle = g; x.beginPath(); x.ellipse(px, py, r, r * (0.4 + Math.random() * 0.5), Math.random() * 3, 0, 7); x.fill(); }
 		for (let i = 0; i < 3000; i++) { const g = 70 + Math.random() * 90; x.fillStyle = "rgba(" + g + "," + g + "," + g + ",.25)"; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
 	}, { srgb: false });
 	wet.repeat.set(1.7, 0.23);
-	const roadMat = new THREE.MeshStandardMaterial({ map: asphalt, roughnessMap: wet, roughness: 0.78, metalness: 0.0, envMapIntensity: 0.5, color: 0xb8b8c0 });
+	const roadMat = new THREE.MeshStandardMaterial({ map: asphalt, roughnessMap: wet, roughness: 0.78, metalness: 0.0, envMapIntensity: 0.34, color: 0xb8b8c0 });
 	const dryMat = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.62, metalness: 0.0, envMapIntensity: 0.5, color: 0x9a938c });
 	const roadSection = (s) => { const out = [], n = 8; for (let j = 0; j <= n; j++) { const d = -ROADW + (j / n) * ROADW * 2; out.push([d, Math.max(0, ground(s, -1)), j / n]); } return out; };
 	const roads = [[0, TUNNEL[0], roadMat], [TUNNEL[0], TUNNEL[1], dryMat], [TUNNEL[1], BASCULE[1], roadMat], [BASCULE[2], LENGTH, roadMat]];
