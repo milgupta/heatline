@@ -120,7 +120,8 @@ function buildingMaterial() {
 					float rowOn = step(0.62, h2), lit = step(1.0 - vP.y * (0.5 + 1.1 * rowOn), h1);
 					vec3 tint = mix(vec3(1.0, 0.72, 0.42), vec3(0.62, 0.8, 1.0), step(0.7, h3)); tint = mix(tint, vec3(1.0, 0.3, 0.62), step(0.975, h3));
 					float blind = 0.45 + 0.55 * step(f.y, 0.34 + 0.5 * h3);
-					col += tint * win * lit * blind * (0.22 + 0.7 * h1 * h1) * vP.z;
+					float fw = max(fwidth(g.x), fwidth(g.y)), near = 1.0 - smoothstep(0.3, 0.9, fw);
+					col += mix(vec3(1.0, 0.76, 0.5) * 0.16 * vP.y, tint * win * lit * blind * (0.22 + 0.7 * h1 * h1), near) * vP.z; win *= near;
 					col += vec3(0.022, 0.034, 0.06) * win * (1.0 - lit) * (0.35 + 0.65 * smoothstep(0.0, 110.0, vH));
 					col += vec3(1.0, 0.6, 0.28) * 0.55 * win * step(vH, 3.3) * step(0.35, hash(vec2(cell.x, seed))) * step(vS.y, 200.0);
 					col += vec3(1.0, 0.45, 0.2) * 0.035 * exp(-vH * 0.1);
@@ -168,7 +169,7 @@ export function buildWorld(scene, quality) {
 		for (let i = 0; i < 3000; i++) { const g = 70 + Math.random() * 90; x.fillStyle = "rgba(" + g + "," + g + "," + g + ",.25)"; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
 	}, { srgb: false });
 	wet.repeat.set(1.7, 0.23);
-	const roadMat = new THREE.MeshStandardMaterial({ map: asphalt, roughnessMap: wet, roughness: 0.78, metalness: 0.0, envMapIntensity: 1.5, color: 0xb8b8c0 });
+	const roadMat = new THREE.MeshStandardMaterial({ map: asphalt, roughnessMap: wet, roughness: 0.78, metalness: 0.0, envMapIntensity: 0.5, color: 0xb8b8c0 });
 	const dryMat = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.62, metalness: 0.0, envMapIntensity: 0.5, color: 0x9a938c });
 	const roadSection = (s) => { const out = [], n = 8; for (let j = 0; j <= n; j++) { const d = -ROADW + (j / n) * ROADW * 2; out.push([d, Math.max(0, ground(s, -1)), j / n]); } return out; };
 	const roads = [[0, TUNNEL[0], roadMat], [TUNNEL[0], TUNNEL[1], dryMat], [TUNNEL[1], BASCULE[1], roadMat], [BASCULE[2], LENGTH, roadMat]];
@@ -197,7 +198,7 @@ export function buildWorld(scene, quality) {
 		const pts = new THREE.Points(g, new THREE.PointsMaterial({ map: glow, color: 0xfff2c8, size: 0.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 })); pts.frustumCulled = false; scene.add(pts); }
 
 	// ---- ground under and beside the road ----
-	const groundMat = new THREE.MeshStandardMaterial({ color: 0x0c0d11, roughness: 0.55, roughnessMap: wet, envMapIntensity: 0.9 });
+	const groundMat = new THREE.MeshStandardMaterial({ color: 0x0c0d11, roughness: 0.6, roughnessMap: wet, envMapIntensity: 0.3 });
 	const side = (a, b, drop) => scene.add(Object.assign(new THREE.Mesh(ribbon(a, b, () => [[-170, drop, 0], [-(ROADW + 0.9), drop, 0.45], [ROADW + 0.9, drop, 0.55], [170, drop, 1]], 40, 8), groundMat), { receiveShadow: true }));
 	side(0, 1840, -0.25); side(1840, 4060, -11.5); side(5240, 7180, -0.25);
 	// pillars under the flyover
@@ -205,8 +206,8 @@ export function buildWorld(scene, quality) {
 
 	// ---- water ----
 	const waterN = canvasTex(256, 256, (x, w, h) => { const im = x.createImageData(w, h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = Math.sin(i * 0.11 + j * 0.05) + Math.sin(i * 0.05 - j * 0.14) * 0.8 + Math.sin((i + j) * 0.21) * 0.4, b = Math.cos(i * 0.09 - j * 0.07) + Math.cos(i * 0.17 + j * 0.11) * 0.6; const k = (j * w + i) * 4; im.data[k] = 128 + a * 28; im.data[k + 1] = 128 + b * 28; im.data[k + 2] = 255; im.data[k + 3] = 255; } x.putImageData(im, 0, 0); }, { srgb: false });
-	waterN.repeat.set(140, 140);
-	const water = new THREE.Mesh(new THREE.PlaneGeometry(9000, 14000), new THREE.MeshStandardMaterial({ color: 0x050a12, roughness: 0.16, metalness: 0.75, normalMap: waterN, normalScale: new THREE.Vector2(0.55, 0.55), envMapIntensity: 1.6 }));
+	waterN.repeat.set(46, 70);
+	const water = new THREE.Mesh(new THREE.PlaneGeometry(9000, 14000), new THREE.MeshStandardMaterial({ color: 0x04070d, roughness: 0.3, metalness: 0.6, normalMap: waterN, normalScale: new THREE.Vector2(0.16, 0.16), envMapIntensity: 0.55 }));
 	water.rotation.x = -Math.PI / 2; water.position.set(0, -7, 4500); scene.add(water);
 
 	// ---- buildings ----
@@ -243,7 +244,7 @@ export function buildWorld(scene, quality) {
 	LAMPCOL.forEach((c, k) => { if (!heads[k].length) return;
 		scene.add(inst(headGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(2.6), toneMapped: false }), heads[k]));
 		const pm = inst(flat, new THREE.MeshBasicMaterial({ map: poolTex, color: new THREE.Color(c).multiplyScalar(0.5), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }), pools[k]); pm.renderOrder = 2; scene.add(pm);
-		const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(flare[k], 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ map: glow, color: c, size: 3.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 })); p.frustumCulled = false; scene.add(p); });
+		const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(flare[k], 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ map: glow, color: c, size: k === 2 ? 2.1 : 2.8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 })); p.frustumCulled = false; scene.add(p); });
 	// neon bleeding onto the wet road
 	{ const m = inst(flat, new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, opacity: 0.55 }), streak, { colors: streakCol }); m.renderOrder = 2; scene.add(m); }
 

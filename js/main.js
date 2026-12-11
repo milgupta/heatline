@@ -266,7 +266,7 @@ function drawCars(dt, t) {
 	placeCar(P, P.psi, -sl, 0, P.y); const latG = clamp((P.psi - P.th) * 1.2 + P.steer * Math.min(1, P.V / 40) * 0.5, -1, 1);
 	hero.body.rotation.z += (-latG * 0.055 - hero.body.rotation.z) * Math.min(1, dt * 8); hero.body.rotation.x += ((inp.brake && P.V > 3 ? 0.028 : -inp.gas * 0.014 - P.boost * 0.02) - hero.body.rotation.x) * Math.min(1, dt * 6); hero.body.position.y = Math.sin(t * 31) * 0.004 * Math.min(1, P.V / 30);
 	for (const w of hero.wheels) w.rotation.x += P.V * dt / 0.345; for (const f of hero.front) f.rotation.y = -P.steer * 0.42;
-	hero.tailMat.color.setRGB(inp.brake ? 4.5 : 1.5, inp.brake ? 0.12 : 0.04, 0.03); hero.tailSpill.material.opacity = inp.brake ? 0.9 : 0.4; hero.shadow.visible = hero.tailSpill.visible = hero.headSpill.visible = hero.under.visible = !P.air || P.y - Math.max(0, ground(P.s, P.d)) < 0.6;
+	hero.tailMat.color.setRGB(inp.brake ? 4.5 : 1.5, inp.brake ? 0.12 : 0.04, 0.03); hero.tailSpill.material.opacity = inp.brake ? 0.42 : 0.13; hero.shadow.visible = hero.tailSpill.visible = hero.headSpill.visible = hero.under.visible = !P.air || P.y - Math.max(0, ground(P.s, P.d)) < 0.6;
 	for (const f of hero.flames) { const L = P.boost * (0.9 + Math.random() * 0.5); f.scale.set(0.075, 0.075, Math.max(0.01, L)); f.visible = P.boost > 0.05; }
 	if (hero.steering) hero.steering.rotation.z = P.steer * 1.6;
 	// traffic and units
