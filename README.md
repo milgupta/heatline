@@ -30,7 +30,7 @@ Arrow keys and gamepads work too. To run it locally, open `index.html` through a
 ## Under the hood
 
 - **Road coordinates.** The route is one nine-kilometre centre line. Every car lives at (distance along the road, offset from the centre), which makes traffic, pursuit AI and collisions simple and stable; the 3D position is derived from that each frame.
-- **Handling.** The car has a heading and a separate direction of travel. Grip pulls the second toward the first. Pull the handbrake and grip drops, so the two separate: that is the drift.
+- **Handling.** The car has a heading and a separate direction of travel. The front wheels turn the heading; the tyres pull the direction of travel round to match, but only up to the grip limit, so too much speed into a corner slides you wide. Steering lock shrinks with speed. Launch is traction-limited, then power-limited, with drag setting the top speed near 300 km/h (0-100 in about 2.7 s, 0-200 in about 6.6 s). Pull the handbrake and rear grip drops: that is the drift.
 - **Pursuit AI.** Units pick lanes by looking ahead through traffic, rubber-band to stay in the fight, flank you on the side with room, ram, back off and come again. They take damage from walls, traffic and you.
 - **Lofted bodies.** Cars are skinned through cross-sections instead of being built from boxes, so the paint has real curvature to reflect on.
 - **Rendering.** Three.js with physically based clearcoat paint, a generated environment map that slides over the car as you move, wet asphalt with puddles in the roughness map, a custom window shader that lights a thousand buildings in one draw call, bloom, a lens pass (speed blur, chromatic aberration, vignette, grade, grain), rain, sparks, smoke and a live mirror.

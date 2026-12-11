@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id), clamp = (x, a, b) => Math.min(b, 
 
 // ---------- renderer ----------
 const canvas = $("view"), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1.25)); renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 1.5 : 1.1)); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92; renderer.shadowMap.enabled = hi; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x0b0a14, 0.0026);
 const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.12, 2600);
