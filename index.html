@@ -33,6 +33,7 @@ kbd { font: 600 11px var(--font); background: #fff; color: #0a0a0a; border-radiu
 #gear { font: 600 13px var(--font); letter-spacing: .22em; color: var(--mute); margin-bottom: 4px; }
 .bar { width: 300px; height: 9px; border-radius: 9px; background: rgba(255,255,255,.13); margin: 10px 0 0 auto; overflow: hidden; position: relative; }
 .bar i { display: block; height: 100%; width: 50%; border-radius: 9px; }
+#rev { height: 5px; margin: 0 0 8px auto; width: 190px; } #rev i { background: linear-gradient(90deg, #fff, #ffd76a); width: 10%; }
 #nitro i { background: linear-gradient(90deg, #0b86ff, #37e6ff); box-shadow: 0 0 18px #37e6ff; }
 #hp i { background: linear-gradient(90deg, #5dffb0, #c8ff6a); }
 .lab { font: 600 10px var(--font); letter-spacing: .26em; color: var(--mute); margin-top: 6px; }
@@ -58,6 +59,7 @@ kbd { font: 600 11px var(--font); background: #fff; color: #0a0a0a; border-radiu
 #card h2 { font: 700 62px/1 var(--font); letter-spacing: -.05em; margin: 8px 0 6px; } #card p { margin: 0; color: var(--mute); font-size: 17px; }
 #warn { left: 50%; top: 42%; transform: translateX(-50%); font: 700 22px var(--font); letter-spacing: .12em; color: var(--gold); text-align: center; opacity: 0; }
 #warn small { display: block; font: 600 12px var(--font); letter-spacing: .28em; color: #fff; margin-top: 4px; }
+#corner { left: 50%; top: 27%; transform: translateX(-50%); text-align: center; opacity: 0; font: 700 24px var(--font); letter-spacing: .1em; color: var(--gold); } #corner small { display: block; font: 600 12px var(--font); letter-spacing: .26em; color: #fff; margin-top: 4px; text-transform: uppercase; } #corner.now { color: var(--red); animation: pulse .35s steps(2) infinite; }
 #bust { left: 50%; bottom: 96px; transform: translateX(-50%); width: 240px; height: 8px; border-radius: 8px; background: rgba(255,255,255,.15); overflow: hidden; opacity: 0; } #bust i { display: block; height: 100%; width: 0; background: var(--red); }
 
 .screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; text-align: center; padding: 24px; }
@@ -85,11 +87,12 @@ kbd { font: 600 11px var(--font); background: #fff; color: #0a0a0a; border-radiu
 
 <div class="hud" id="top"><div id="prog"></div><div id="dist"></div></div>
 <div class="hud" id="left"><div id="time">0:00.0</div><div id="score">0</div><div id="heat" class="clear"><b></b><span id="heat-t">No pursuit</span></div><div id="unitbar"><i></i></div><div id="view-name">Chase camera</div></div>
-<div class="hud" id="speed"><div id="gear">GEAR 1</div><div id="kmh">0<small>KM/H</small></div><div class="bar" id="nitro"><i></i></div><div class="lab">NITRO &nbsp;·&nbsp; SHIFT</div><div class="bar" id="hp"><i></i></div><div class="lab">CAR</div></div>
+<div class="hud" id="speed"><div id="gear">GEAR 1</div><div class="bar" id="rev"><i></i></div><div id="kmh">0<small>KM/H</small></div><div class="bar" id="nitro"><i></i></div><div class="lab">NITRO &nbsp;·&nbsp; SHIFT</div><div class="bar" id="hp"><i></i></div><div class="lab">CAR</div></div>
 <div class="hud" id="radio"><small>Dispatch</small><span></span></div>
 <div class="hud" id="pops"></div>
 <div class="hud" id="card"><p class="eyebrow">District 1 of 5</p><h2>Downtown</h2><p></p></div>
 <div class="hud" id="warn"></div>
+<div class="hud" id="corner"><b></b><small></small></div>
 <div class="hud" id="bust"><i></i></div>
 
 <div class="screen" id="title">
@@ -99,7 +102,7 @@ kbd { font: 600 11px var(--font); background: #fff; color: #0a0a0a; border-radiu
 		<p class="tag">You are driving a stolen prototype out of the city. Interceptors are hunting you. Get through five districts, and jump the bridge before it finishes opening.</p>
 		<div id="paints"></div>
 		<div class="row"><button class="btn" id="start">Start the run</button></div>
-		<div class="keys"><span><kbd>W</kbd><kbd>S</kbd>gas, brake</span><span><kbd>A</kbd><kbd>D</kbd>steer</span><span><kbd>Space</kbd>handbrake, drift</span><span><kbd>Shift</kbd>nitro</span><span><kbd>V</kbd>change view</span><span><kbd>B</kbd>look back</span><span><kbd>P</kbd>pause</span><span><kbd>M</kbd>mute</span></div>
+		<div class="keys"><span><kbd>W</kbd><kbd>S</kbd>gas, brake, reverse</span><span><kbd>A</kbd><kbd>D</kbd>steer</span><span><kbd>Space</kbd>handbrake, drift</span><span><kbd>Shift</kbd>nitro</span><span><kbd>V</kbd>change view</span><span><kbd>B</kbd>look back</span><span><kbd>P</kbd>pause</span><span><kbd>M</kbd>mute</span></div>
 		<p class="fine">Arrow keys and gamepads work too. Headphones recommended. Contains flashing lights.</p>
 	</div>
 </div>

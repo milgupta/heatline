@@ -34,7 +34,7 @@ if (hi) { const fr = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.Mes
 const PAINTS = [0xc8102e, 0x0f52ba, 0xf2a900, 0x16a34a, 0xe8e9ec, 0x0c0d10, 0x7c3aed];
 let paintIdx = 0; try { paintIdx = +(localStorage.getItem("heatline-paint") || 0) % PAINTS.length; } catch (e) {}
 const hero = makeCar("coupe", { hero: true, color: PAINTS[paintIdx], underglow: true }); scene.add(hero.g);
-const P = { car: hero, s: 14, d: laneD(1), V: 0, psi: 0, th: 0, vd: 0, y: 0, vy: 0, air: false, hp: 100, nitro: 0.6, steer: 0, mass: 1.3, len: hero.len, wid: hero.wid, drift: false, driftT: 0, airT: 0, overPit: false, gear: 1, rpm: 0, boost: 0, scrape: 0 };
+const P = { car: hero, delta: 0, shiftT: 0, slide: 0, latG: 0, s: 14, d: laneD(1), V: 0, psi: 0, th: 0, vd: 0, y: 0, vy: 0, air: false, hp: 100, nitro: 0.6, steer: 0, mass: 1.3, len: hero.len, wid: hero.wid, drift: false, driftT: 0, airT: 0, overPit: false, gear: 1, rpm: 0, boost: 0, scrape: 0 };
 const F = {}, F2 = {}, v3 = new THREE.Vector3(), v3b = new THREE.Vector3();
 const trafficPool = []; for (let i = 0; i < (hi ? 34 : 22); i++) { const kind = i % 9 === 0 ? "truck" : i % 9 === 4 ? "van" : CAR_KINDS[i % CAR_KINDS.length]; const car = makeCar(kind, { color: TRAFFIC_COLORS[i % TRAFFIC_COLORS.length], box: i % 2 ? 0xd8d8d2 : 0x2a4a6a }); car.g.visible = false; scene.add(car.g); trafficPool.push({ car, active: false, kind, len: car.len, wid: car.wid, mass: kind === "truck" ? 4.5 : kind === "van" ? 2 : kind === "suv" ? 1.7 : 1.2 }); }
 const unitPool = []; for (let i = 0; i < 7; i++) { const suv = i === 3, car = makeCar(suv ? "suv" : "sedan", { color: 0x08090b, police: true }); car.g.visible = false; scene.add(car.g); unitPool.push({ car, active: false, len: car.len, wid: car.wid, suv, block: i > 3 }); }
@@ -49,7 +49,7 @@ const keys = {}, inp = { gas: 0, brake: 0, steer: 0, hand: false, nitro: false }
 
 function resetRun(from = 0) {
 	for (const t of traffic) { t.active = false; t.car.g.visible = false; } for (const u of [...units, ...blocks]) { u.active = false; u.car.g.visible = false; } traffic = []; units = []; blocks = [];
-	Object.assign(P, { s: from === 0 ? 14 : DISTRICTS[from].from + 12, d: laneD(1), V: from === 0 ? 0 : 34, psi: 0, th: 0, vd: 0, y: 0, vy: 0, air: false, hp: 100, nitro: from === 0 ? 0.6 : 0.5, steer: 0, drift: false, overPit: false });
+	Object.assign(P, { s: from === 0 ? 14 : DISTRICTS[from].from + 12, d: laneD(1), V: from === 0 ? 0 : 34, psi: 0, th: 0, vd: 0, delta: 0, gear: 1, y: 0, vy: 0, air: false, hp: 100, nitro: from === 0 ? 0.6 : 0.5, steer: 0, drift: false, overPit: false });
 	lastHurt = 0; hpSeen = 100; checkpoint = from; district = from; pursuit = from > 0; spawnT = from === 0 ? 5 : 3; bustT = 0; combo = 0; slowmo = 0; timeScale = 1; jumped = false; won = false; fire.intensity = 0;
 	if (from === 0) { runT = 0; score = 0; nearMisses = 0; takedowns = 0; topSpeed = 0; failCount = 0; }
 	// roadblocks: three cars across the road with one lane left open
@@ -72,7 +72,7 @@ function warn(text, small, secs = 2.5) { const w = $("warn"); w.innerHTML = ""; 
 function showCard(i) { const c = $("card"); c.querySelector(".eyebrow").textContent = "District " + (i + 1) + " of 5"; c.querySelector("h2").textContent = DISTRICTS[i].name; c.querySelector("p:last-child").textContent = DISTRICTS[i].sub; c.style.opacity = 1; clearTimeout(showCard.t); showCard.t = setTimeout(() => (c.style.opacity = 0), 3600); }
 function buildEvents() { return [
 	{ s: 20, f: () => radio("All units. Stolen prototype heading north on Fifth. It does not leave the city.") },
-	{ s: 420, f: () => warn("SHARP LEFT", "Space to drift") },
+	{ s: 330, f: () => warn("BRAKE FOR THE CORNERS", "S to brake  \u00b7  hold Space to drift", 4) },
 	{ s: 1900, f: () => radio("Suspect is on the expressway. Unit Twelve, get in front of him.") },
 	{ s: 3200, f: () => { radio("Roadblock is set at the interchange."); warn("ROADBLOCK AHEAD", "Find the open lane", 3.5); } },
 	{ s: 4000, f: () => radio("He's in the harbor tunnel. Close it at both ends.") },
@@ -107,7 +107,7 @@ function stepTraffic(dt) { for (const t of traffic) {
 // ---------- the units ----------
 const maxUnits = () => (P.s > 7850 ? 0 : [1, 2, 2, 2, 3][district]);
 function spawnUnit() { const suvOk = district >= 3 && !units.some((u) => u.suv), m = unitPool.find((x) => !x.active && !x.block && (suvOk ? true : !x.suv)); if (!m) return;
-	const lane = Math.floor(Math.random() * LANES), u = Object.assign(m, { active: true, s: Math.max(2, P.s - 115), d: laneD(lane), V: Math.max(30, P.V + 12), vd: 0, hp: m.suv ? 170 : 100, hp0: m.suv ? 170 : 100, mass: m.suv ? 2.4 : 1.5, top: m.suv ? 77 : 83, state: "chase", cool: rand(1, 2), knock: 0, side: Math.random() < 0.5 ? -1 : 1, react: rand(0.7, 1.0), spin: 0, spinV: 0, y: 0, vy: 0, roll: 0, rollV: 0, name: NAMES[unitPool.indexOf(m)], backT: 0, commit: false, gone: false, ramming: false, wt: 0 });
+	const lane = Math.floor(Math.random() * LANES), u = Object.assign(m, { active: true, s: Math.max(2, P.s - 115), d: laneD(lane), V: Math.max(30, P.V + 12), vd: 0, hp: m.suv ? 170 : 100, hp0: m.suv ? 170 : 100, mass: m.suv ? 2.4 : 1.5, top: m.suv ? 80 : 86, state: "chase", cool: rand(1, 2), knock: 0, side: Math.random() < 0.5 ? -1 : 1, react: rand(0.7, 1.0), spin: 0, spinV: 0, y: 0, vy: 0, roll: 0, rollV: 0, name: NAMES[unitPool.indexOf(m)], backT: 0, commit: false, gone: false, ramming: false, wt: 0 });
 	u.car.g.visible = true; units.push(u); radio(u.name + (units.length > 1 ? " joining pursuit." : " in pursuit. I have eyes on him."), u.name); pursuit = true; }
 const obstaclesFor = (u) => [...traffic, ...blocks, ...units.filter((o) => o !== u && o.state !== "wreck")];
 function laneClear(u, c, obs) { let near = 1e9; for (const o of obs) { const ds = o.s - u.s; if (ds < -5 || Math.abs(o.d - c) > (o.wid + u.wid) / 2 + 0.45) continue; const look = 9 + Math.max(0, u.V - o.V) * u.react; if (ds < look) near = Math.min(near, ds); } return near; }
@@ -168,38 +168,53 @@ function collisions() {
 }
 
 // ---------- the car you drive ----------
+function cornerAhead() { let worst = null; for (let ds = 20; ds < 330; ds += 12) { const kk = curvature(P.s + ds), ak = Math.abs(kk); if (ak < 0.0035) continue; const vmax = Math.sqrt(GRIP * 0.82 / ak); if (P.V > vmax + 3 && ds < (P.V * P.V - vmax * vmax) / (2 * 14) + P.V * 0.9 + 15) { worst = { brake: ds < (P.V * P.V - vmax * vmax) / (2 * 15) + 12, left: kk > 0, kmh: Math.round(vmax * 3.6 / 10) * 10 }; break; } } return worst || { brake: false }; }
 function readInput() {
 	let gas = keys.KeyW || keys.ArrowUp ? 1 : 0, brake = keys.KeyS || keys.ArrowDown ? 1 : 0, steer = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), hand = !!keys.Space, nitro = !!(keys.ShiftLeft || keys.ShiftRight);
 	const pads = navigator.getGamepads ? navigator.getGamepads() : []; for (const g of pads) { if (!g) continue; const ax = Math.abs(g.axes[0]) > 0.12 ? g.axes[0] : 0; if (ax) steer = ax; const b = (i) => (g.buttons[i] ? g.buttons[i].value : 0); gas = Math.max(gas, b(7)); brake = Math.max(brake, b(6)); hand = hand || b(1) > 0.5 || b(2) > 0.5; nitro = nitro || b(0) > 0.5 || b(5) > 0.5; break; }
 	if (AUTO) { // a simple driver, for attract mode and for testing the whole run
 		const look = 30 + P.V * 1.3; let best = P.d, cost = 1e9; for (let l = 0; l < LANES; l++) { const c = laneD(l); let block = 0; for (const o of [...traffic, ...blocks]) { const ds = o.s - P.s; if (ds > -4 && ds < look && Math.abs(o.d - c) < 2.7) block = Math.max(block, 1 - ds / look); } const ramp = P.s > KICKER[0] - 200 && P.s < KICKER[1] ? (l === 3 ? -2 : 0) : 0; const k = block * 30 + Math.abs(c - P.d) * 0.25 + ramp; if (k < cost) { cost = k; best = c; } }
-		const kk = curvature(P.s + P.V * 0.5), want = clamp((best - P.d) * 0.055, -0.16, 0.16); steer = clamp((want - P.psi) * 6 - kk * P.V * P.V / 25, -1, 1); gas = 1; brake = Math.abs(kk) * P.V * P.V > 21 ? 1 : 0; if (brake) gas = 0; nitro = P.nitro > 0.6 && Math.abs(kk) < 0.001 || (P.s > BASCULE[0] - 500 && P.s < BASCULE[1]); hand = false; }
+		const kk = curvature(P.s + P.V * 0.35), wantPsi = clamp((best - P.d) * 0.03, -0.1, 0.1), wantYaw = (wantPsi - P.psi) * 3.2 - kk * P.V, lockNow = Math.min(0.55, (GRIP * WB / Math.max(P.V * P.V, 30)) * 1.3);
+		steer = clamp((wantYaw * WB / Math.max(P.V, 4)) / lockNow, -1, 1); gas = 1; brake = cornerAhead().brake ? 1 : 0; if (brake) gas = 0; nitro = (P.nitro > 0.6 && Math.abs(kk) < 0.001 && !brake) || (P.s > BASCULE[0] - 500 && P.s < BASCULE[1]); hand = false; }
 	inp.gas = gas; inp.brake = brake; inp.steer = steer; inp.hand = hand; inp.nitro = nitro;
 }
+// Handling. The car has a heading and, separately, a direction of travel. The front wheels turn the heading; the tyres then pull
+// the direction of travel round to match, but only as hard as grip allows. Ask for more than that and the car slides.
+const WB = 2.7, GRIP = 18, POWER = 420, DRAG = 0.000709, GEARS = [0, 19, 31, 43, 55, 67, 79, 92];
 function stepPlayer(dt) {
 	const k = curvature(P.s), sp = Math.abs(P.V), boosting = inp.nitro && P.nitro > 0.02 && inp.gas > 0 && !P.air;
-	if (boosting) { P.nitro = Math.max(0, P.nitro - 0.26 * dt); } P.boost += ((boosting ? 1 : 0) - P.boost) * Math.min(1, dt * 7);
-	const top = 76 + P.boost * 18 + (P.draft ? 4 : 0);
-	if (!P.air) { P.V += inp.gas * (15.5 + P.boost * 12 + (P.draft ? 3 : 0)) * Math.max(0.06, 1 - (Math.max(0, P.V) / top) ** 2) * dt;
-		if (inp.brake) P.V = P.V > 0.6 ? Math.max(0, P.V - 36 * dt) : Math.max(-10, P.V - 9 * dt);
-		if (P.V > top) P.V -= (P.V - top) * 0.7 * dt; P.V -= Math.sign(P.V) * (0.5 + sp * 0.012) * dt * (inp.gas ? 0.3 : 1.6); if (!inp.gas && !inp.brake && sp < 0.4) P.V = 0; }
-	P.steer += (inp.steer - P.steer) * Math.min(1, dt * (inp.steer === 0 ? 10 : 7));
-	const rate = P.steer * Math.min(1.9, 25 / Math.max(sp, 6)) * Math.min(1, sp / 5) * (P.V < 0 ? -1 : 1) * (inp.hand ? 1.65 : 1) * (P.air ? 0.25 : 1);
-	const sdot = P.V * Math.cos(P.th) / (1 + k * P.d);
-	// the nose can only swing so far off the road's direction unless you pull the handbrake, which keeps the car catchable on a keyboard
-	const swing = inp.hand ? 0.95 : P.drift ? 0.5 : 0.3, turn = Math.sign(rate) === Math.sign(P.psi) ? rate * Math.max(0, 1 - (Math.abs(P.psi) / swing) ** 2) : rate;
-	P.psi += (turn + k * sdot) * dt; P.th += k * sdot * dt; P.psi -= P.psi * 2.1 * (1 - Math.abs(P.steer)) * dt * (P.drift ? 0.3 : 1);
-	const beta = P.psi - P.th; if (!P.drift && Math.abs(beta) > 0.15 && sp > 16 && !P.air) P.drift = true; if (P.drift && (Math.abs(beta) < 0.06 || sp < 9)) { if (P.driftT > 0.8) { const pts = Math.round(P.driftT * 220); score += pts; pop("DRIFT", "+" + pts); } P.drift = false; P.driftT = 0; }
-	const grip = P.air ? 0.4 : inp.hand ? 1.25 : P.drift ? 3.3 : 8.5; P.th += beta * (1 - Math.exp(-grip * dt));
-	if (!P.air) P.V -= P.V * Math.abs(Math.sin(beta)) * (inp.hand ? 0.3 : 0.45) * dt;
-	if (P.drift) { P.driftT += dt; P.nitro = Math.min(1, P.nitro + 0.055 * dt); }
-	P.psi = clamp(P.psi, -1.3, 1.3); P.th = clamp(P.th, -1.2, 1.2);
+	if (boosting) P.nitro = Math.max(0, P.nitro - 0.24 * dt); P.boost += ((boosting ? 1 : 0) - P.boost) * Math.min(1, dt * 7); P.shiftT = Math.max(0, (P.shiftT || 0) - dt);
+	// engine, gearbox, brakes: full traction off the line, then power-limited, with drag setting the top speed (about 300 km/h, 340 on nitro)
+	if (!P.air) {
+		if (inp.gas > 0 && P.V > -0.5) P.V += (P.shiftT > 0 ? 0.12 : 1) * inp.gas * Math.min(11.5 + P.boost * 3, POWER * (1 + 0.5 * P.boost) / Math.max(sp, 6)) * dt;
+		if (inp.brake > 0) { if (P.V > 0.5) P.V = Math.max(0, P.V - 17 * inp.brake * dt); else if (!inp.gas) P.V = Math.max(-12, P.V - 4.5 * dt); }
+		if (inp.hand && sp > 1) P.V -= Math.sign(P.V) * 6 * dt;
+		const resist = (DRAG * (P.draft ? 0.72 : 1) * P.V * P.V + (inp.gas > 0 ? 0.25 : 1.5)) * dt; P.V = P.V > 0 ? Math.max(0, P.V - resist) : Math.min(0, P.V + resist);
+	}
+	let g = P.gear || 1; if (sp > GEARS[g] && g < 7) { g++; P.shiftT = 0.13; sound.shift(); } else if (g > 1 && sp < GEARS[g - 1] * 0.88) g--; P.gear = g;
+	P.rpm = clamp(sp / GEARS[g], 0.12, 1) * (0.7 + 0.3 * inp.gas) + P.boost * 0.06;
+	// steering: lock shrinks with speed so that full lock asks for a little more than the tyres can give
+	const lock = Math.min(0.55, (GRIP * WB / Math.max(sp * sp, 30)) * (inp.hand ? 2.3 : 1.3)), target = inp.steer * lock, unwind = Math.abs(target) < Math.abs(P.delta) || target * P.delta < 0;
+	P.delta = (P.delta || 0) + (target - (P.delta || 0)) * Math.min(1, dt * (unwind ? 10 : 6)); P.steer = clamp(P.delta / Math.max(lock, 1e-4), -1, 1);
+	const beta = P.psi - P.th, sdot = P.V * Math.cos(P.th) / (1 + k * P.d);
+	let yaw = (P.V / WB) * P.delta * (P.air ? 0.15 : 1) - beta * (inp.hand ? 0.5 : 1.7) * Math.min(1, sp / 8);       // wheels turn it; it also wants to straighten along its travel
+	if (Math.abs(inp.steer) < 0.05 && !P.air) yaw -= P.psi * 0.25;                                                        // a very light hand keeping it parallel to the road
+	P.psi += (yaw + k * sdot) * dt; P.th += k * sdot * dt;
+	const grip = P.air ? 1.5 : inp.hand ? GRIP * 0.38 : GRIP, maxTurn = grip / Math.max(sp, 5), want = beta * 9, turn = clamp(want, -maxTurn, maxTurn); P.th += turn * dt;
+	P.slide = P.air ? 0 : clamp((Math.abs(want) - maxTurn) / maxTurn, 0, 1) * Math.min(1, sp / 15); P.latG = turn * sp / GRIP;
+	if (!P.drift && Math.abs(beta) > 0.12 && sp > 14 && !P.air) P.drift = true;
+	if (P.drift && (Math.abs(beta) < 0.05 || sp < 8)) { if (P.driftT > 0.7) { const pts = Math.round(P.driftT * 240); score += pts; pop("DRIFT", "+" + pts); } P.drift = false; P.driftT = 0; }
+	if (P.drift) { P.driftT += dt; P.nitro = Math.min(1, P.nitro + 0.06 * dt); }
+	if (!P.air) P.V -= Math.sign(P.V) * Math.min(sp, GRIP * Math.min(1, Math.abs(Math.sin(beta)) * 2.2) * 0.5 * dt);          // sliding sideways scrubs speed
+	P.psi = clamp(P.psi, -1.35, 1.35); P.th = clamp(P.th, -1.25, 1.25);
 	P.s = Math.max(1, P.s + sdot * dt); P.d += P.V * Math.sin(P.th) * dt; P.vd = P.V * Math.sin(P.th);
 	// walls
 	const lim = ROADW - P.wid / 2 - 0.05; P.scrape = Math.max(0, P.scrape - dt * 4);
 	if (Math.abs(P.d) > lim) { const side = Math.sign(P.d), vl = P.V * Math.sin(P.th) * side; P.d = side * lim;
-		if (vl > 0) { if (vl > 2.5) { P.hp -= Math.max(0, vl - 7) * 0.3; sound.crash(vl / 22); shake = Math.max(shake, Math.min(0.8, vl / 20)); hitFlash = Math.max(hitFlash, Math.min(1, vl / 26)); combo = 0; } P.V *= 1 - Math.min(0.3, vl * 0.014); P.th = -P.th * 0.22; P.psi *= 0.45; }
-		if (sp > 8) { P.scrape = 1; P.V -= sp * 0.12 * dt; frame(P.s, P.d + side * 0.9, F2); fx.sparks(F2.x, F2.y + P.y + 0.5, F2.z, Math.sin(F2.h) * P.V * 0.7, Math.cos(F2.h) * P.V * 0.7, 3); } }
+		if (vl > 1.5) { if (vl > 3) { P.hp -= Math.max(0, vl - 7) * 0.3; sound.crash(vl / 22); shake = Math.max(shake, Math.min(0.8, vl / 20)); hitFlash = Math.max(hitFlash, Math.min(1, vl / 26)); combo = 0; } P.V *= 1 - Math.min(0.3, vl * 0.014); }
+		// the barrier turns you along it instead of holding you: you keep most of your speed and can drive off it
+		if (vl > 0) { P.th = -side * 0.01; P.psi = P.psi * side > 0 ? side * Math.min(Math.abs(P.psi), 0.04) : P.psi; P.delta *= 0.6; }
+		if (sp > 8) { P.scrape = 1; P.V -= P.V * 0.22 * dt; frame(P.s, P.d + side * 0.9, F2); fx.sparks(F2.x, F2.y + P.y + 0.5, F2.z, Math.sin(F2.h) * P.V * 0.7, Math.cos(F2.h) * P.V * 0.7, 2); } }
 	// ramps, the gap, and flight
 	const g0 = ground(P.s, P.d);
 	if (P.air) { P.vy -= 24 * dt; P.y += P.vy * dt; P.airT += dt;
@@ -213,8 +228,6 @@ function stepPlayer(dt) {
 	else if (g0 < -1) { P.air = true; P.airT = 0; P.overPit = true; }
 	else if (P.y - g0 > 0.3) { P.air = true; P.airT = 0; }
 	else { P.y = g0; P.vy = sdot * slope(P.s, P.d); }
-	// gearbox, for the sound and the dash
-	const gears = [0, 17, 30, 44, 58, 71, 200]; let g = 1; while (g < 6 && sp > gears[g]) g++; P.gear = g; P.rpm = clamp((sp - gears[g - 1] * 0.72) / (gears[g] - gears[g - 1] * 0.72), 0.05, 1) * (0.55 + 0.45 * inp.gas) + P.boost * 0.1; if (g !== lastGear) { lastGear = g; sound.shift(); }
 	topSpeed = Math.max(topSpeed, sp);
 }
 function scoring(dt) {
@@ -263,12 +276,12 @@ function placeCar(e, yaw, pitch, roll, yOff) { frame(e.s, e.d, F); const g = e.c
 function drawCars(dt, t) {
 	// you
 	const sl = P.air ? Math.atan2(P.vy, Math.max(20, P.V)) * 0.7 : Math.atan(slope(P.s, P.d));
-	placeCar(P, P.psi, -sl, 0, P.y); const latG = clamp((P.psi - P.th) * 1.2 + P.steer * Math.min(1, P.V / 40) * 0.5, -1, 1);
+	placeCar(P, P.psi, -sl, 0, P.y); const latG = clamp(P.latG * 0.9 + (P.psi - P.th) * 1.5, -1, 1);
 	hero.body.rotation.z += (-latG * 0.055 - hero.body.rotation.z) * Math.min(1, dt * 8); hero.body.rotation.x += ((inp.brake && P.V > 3 ? 0.028 : -inp.gas * 0.014 - P.boost * 0.02) - hero.body.rotation.x) * Math.min(1, dt * 6); hero.body.position.y = Math.sin(t * 31) * 0.004 * Math.min(1, P.V / 30);
-	for (const w of hero.wheels) w.rotation.x += P.V * dt / 0.345; for (const f of hero.front) f.rotation.y = -P.steer * 0.42;
+	for (const w of hero.wheels) w.rotation.x += P.V * dt / 0.345; for (const f of hero.front) f.rotation.y = -clamp(P.delta * 2.2 + P.steer * 0.12, -0.5, 0.5);
 	hero.tailMat.color.setRGB(inp.brake ? 4.5 : 1.5, inp.brake ? 0.12 : 0.04, 0.03); hero.tailSpill.material.opacity = inp.brake ? 0.42 : 0.13; hero.shadow.visible = hero.tailSpill.visible = hero.headSpill.visible = hero.under.visible = !P.air || P.y - Math.max(0, ground(P.s, P.d)) < 0.6;
 	for (const f of hero.flames) { const L = P.boost * (0.9 + Math.random() * 0.5); f.scale.set(0.075, 0.075, Math.max(0.01, L)); f.visible = P.boost > 0.05; }
-	if (hero.steering) hero.steering.rotation.z = P.steer * 1.6;
+	if (hero.steering) hero.steering.rotation.z = clamp(P.delta * 9 + P.steer * 0.5, -2.2, 2.2);
 	// traffic and units
 	for (const tr of traffic) { placeCar(tr, Math.atan2(tr.vd, Math.max(6, tr.V)) + tr.spin, 0, 0, 0); for (const w of tr.car.wheels) w.rotation.x += tr.V * dt / 0.36; }
 	const flash = Math.floor(t * 9) % 2;
@@ -302,16 +315,17 @@ function updateCamera(dt, t) {
 }
 
 // ---------- HUD ----------
-const hud = { kmh: $("kmh").firstChild, gear: $("gear"), nitro: $("nitro").firstElementChild, hp: $("hp").firstElementChild, time: $("time"), score: $("score"), heat: $("heat"), heatT: $("heat-t"), unit: $("unitbar").firstElementChild, prog: $("prog"), view: $("view-name"), bust: $("bust") };
+const hud = { rev: $("rev").firstElementChild, corner: $("corner"), kmh: $("kmh").firstChild, gear: $("gear"), nitro: $("nitro").firstElementChild, hp: $("hp").firstElementChild, time: $("time"), score: $("score"), heat: $("heat"), heatT: $("heat-t"), unit: $("unitbar").firstElementChild, prog: $("prog"), view: $("view-name"), bust: $("bust") };
 { const P0 = hud.prog; DISTRICTS.forEach((d, i) => { if (i) { const m = document.createElement("i"); m.style.left = (d.from / FINISH) * 100 + "%"; P0.appendChild(m); } const s = document.createElement("span"); s.textContent = d.name.replace("The ", ""); $("dist").appendChild(s); }); const gap = document.createElement("div"); gap.className = "gap"; gap.style.left = (BASCULE[1] / FINISH) * 100 + "%"; P0.appendChild(gap); for (let i = 0; i < 3; i++) P0.appendChild(document.createElement("em")); P0.appendChild(document.createElement("b")); }
 function drawHud() {
 	const on = mode === "run" || mode === "won" || mode === "over"; for (const id of ["top", "left", "speed"]) $(id).style.opacity = on ? 1 : 0;
-	hud.kmh.nodeValue = Math.round(Math.abs(P.V) * 3.6); hud.gear.textContent = (P.V < -0.5 ? "REVERSE" : "GEAR " + P.gear) + (P.draft ? "  ·  SLIPSTREAM" : ""); hud.nitro.style.width = P.nitro * 100 + "%"; hud.hp.style.width = clamp(P.hp, 0, 100) + "%"; hud.hp.style.background = P.hp < 30 ? "#ff3b4e" : "";
+	hud.kmh.nodeValue = Math.round(Math.abs(P.V) * 3.6); hud.rev.style.width = clamp(P.rpm, 0, 1) * 100 + "%"; hud.rev.style.background = P.rpm > 0.93 ? "#ff3b4e" : ""; hud.gear.textContent = (P.V < -0.5 ? "REVERSE" : "GEAR " + P.gear) + (P.draft ? "  ·  SLIPSTREAM" : ""); hud.nitro.style.width = P.nitro * 100 + "%"; hud.hp.style.width = clamp(P.hp, 0, 100) + "%"; hud.hp.style.background = P.hp < 30 ? "#ff3b4e" : "";
 	hud.time.textContent = fmt(runT); hud.score.textContent = Math.round(score).toLocaleString() + " PTS";
 	const live = units.filter((u) => u.state === "chase"), nearest = live.reduce((a, u) => (!a || Math.abs(u.s - P.s) < Math.abs(a.s - P.s) ? u : a), null);
 	hud.heat.className = live.length ? "" : "clear"; hud.heatT.textContent = live.length ? live.length + (live.length > 1 ? " units" : " unit") + "  ·  " + (nearest.s > P.s ? "ahead " : "") + Math.round(Math.abs(P.s - nearest.s)) + " m" : jumped ? "You lost them" : "No pursuit"; hud.unit.style.width = nearest ? clamp(nearest.hp / nearest.hp0, 0, 1) * 100 + "%" : "0%";
 	hud.prog.lastElementChild.style.left = clamp(P.s / FINISH, 0, 1) * 100 + "%"; const marks = hud.prog.querySelectorAll("em"); marks.forEach((m, i) => { const u = live[i]; m.style.display = u ? "" : "none"; if (u) m.style.left = clamp(u.s / FINISH, 0, 1) * 100 + "%"; });
 	document.querySelectorAll("#dist span").forEach((s, i) => s.classList.toggle("on", i === district));
+	const ca = mode === "run" && !P.air ? cornerAhead() : {}; hud.corner.style.opacity = ca.kmh ? 1 : 0; if (ca.kmh) { hud.corner.firstElementChild.textContent = ca.left ? "\u2039\u2039\u2039  SHARP LEFT" : "SHARP RIGHT  \u203a\u203a\u203a"; hud.corner.lastElementChild.textContent = "Brake to " + ca.kmh + " km/h"; hud.corner.classList.toggle("now", !!ca.brake); }
 	hud.view.textContent = VIEWS[view] + (lookBack ? "  ·  looking back" : ""); hud.bust.style.opacity = bustT > 0.2 ? 1 : 0; hud.bust.firstElementChild.style.width = clamp(bustT / 2.4, 0, 1) * 100 + "%";
 }
 
@@ -326,7 +340,7 @@ function tick(now) {
 	if (mode !== "pause") {
 		drawCars(dt, t); updateCamera(real, t);
 		// tyre smoke, spray and nitro
-		if ((mode === "run") && !P.air) { frame(P.s, P.d, F2); const bx = F2.x - Math.sin(F2.h - P.psi) * 1.5, bz = F2.z - Math.cos(F2.h - P.psi) * 1.5; if (P.drift && Math.random() < 0.9) fx.smoke(bx + rand(-0.8, 0.8), F2.y + P.y + 0.25, bz + rand(-0.8, 0.8), 0, 0, 0.62, 1.1, 1.3); else if (P.V > 30 && !(P.s > TUNNEL[0] && P.s < TUNNEL[1]) && Math.random() < 0.5) fx.smoke(bx + rand(-0.8, 0.8), F2.y + P.y + 0.15, bz + rand(-0.8, 0.8), 0, 0, 0.32, 0.7, 0.6); }
+		if ((mode === "run") && !P.air) { frame(P.s, P.d, F2); const bx = F2.x - Math.sin(F2.h - P.psi) * 1.5, bz = F2.z - Math.cos(F2.h - P.psi) * 1.5; if ((P.drift || P.slide > 0.5) && Math.random() < 0.9) fx.smoke(bx + rand(-0.8, 0.8), F2.y + P.y + 0.25, bz + rand(-0.8, 0.8), 0, 0, 0.62, 1.1, 1.3); else if (P.V > 30 && !(P.s > TUNNEL[0] && P.s < TUNNEL[1]) && Math.random() < 0.5) fx.smoke(bx + rand(-0.8, 0.8), F2.y + P.y + 0.15, bz + rand(-0.8, 0.8), 0, 0, 0.32, 0.7, 0.6); }
 		if (mode === "won") { fwT -= real; if (fwT < 0) { fwT = rand(0.25, 0.7); frame(P.s + rand(60, 220), rand(-40, 40), F2); const c = [[3, 0.6, 0.3], [0.4, 2.6, 1.6], [0.5, 1.2, 3.4], [3, 2.4, 0.5], [2.6, 0.5, 2.6]][Math.floor(Math.random() * 5)]; fx.burst(F2.x, F2.y + rand(28, 60), F2.z, 90, c[0], c[1], c[2], 20, 2.0, 0.5); sound.firework(); } }
 		fx.update(dt); rv.copy(camera.position).sub(lastCam).divideScalar(Math.max(0.001, real)); if (rv.length() > 200) rv.set(0, 0, 0); lastCam.copy(camera.position);
 		const inTunnel = P.s > TUNNEL[0] - 10 && P.s < TUNNEL[1] + 10; rain.update(real, camera, rv, !inTunnel && view !== 3 || mode === "title");
@@ -334,7 +348,7 @@ function tick(now) {
 		shake = Math.max(0, shake - real * 2.2); hitFlash = Math.max(0, hitFlash - real * 2.5); if (radioT > 0) { radioT -= real; if (radioT <= 0) radioEl.style.opacity = 0; }
 		lens.uniforms.uSpeed.value = mode === "title" ? 0 : clamp((Math.abs(P.V) - 34) / 60, 0, 1) * 0.6 * (view === 4 ? 0.25 : 1); lens.uniforms.uTime.value = t; lens.uniforms.uHit.value = hitFlash; lens.uniforms.uNitro.value = P.boost; lens.uniforms.uAspect.value = innerWidth / innerHeight;
 		const live = units.filter((u) => u.state === "chase"), nu = live.reduce((a, u) => (!a || Math.abs(u.s - P.s) < Math.abs(a.s - P.s) ? u : a), null);
-		sound.update({ running: mode === "run" || mode === "won", rpm: P.rpm, throttle: inp.gas, speed: Math.abs(P.V), slip: P.drift ? clamp(Math.abs(P.psi - P.th) * 3, 0.3, 1) : inp.brake && P.V > 20 ? 0.25 : 0, nitro: P.boost, scrape: P.scrape, tunnel: inTunnel, air: P.air, music: mode === "run" || mode === "won", heat: mode === "won" ? 1 : clamp(live.length * 0.3 + (nu ? clamp(1 - Math.abs(nu.s - P.s) / 80, 0, 1) * 0.5 : 0) + (pursuit ? 0.15 : 0), 0, 1), siren: nu ? { on: true, dist: Math.abs(nu.s - P.s), side: clamp((P.d - nu.d) / 6, -1, 1) * -1, closing: nu.V - P.V } : null });
+		sound.update({ running: mode === "run" || mode === "won", rpm: P.rpm, throttle: inp.gas, speed: Math.abs(P.V), slip: Math.max(P.slide * 0.8, P.drift ? clamp(Math.abs(P.psi - P.th) * 3, 0.3, 1) : 0, inp.brake && P.V > 25 ? 0.18 : 0, inp.gas && P.V < 9 && P.V > 0.5 ? 0.5 : 0), nitro: P.boost, scrape: P.scrape, tunnel: inTunnel, air: P.air, music: mode === "run" || mode === "won", heat: mode === "won" ? 1 : clamp(live.length * 0.3 + (nu ? clamp(1 - Math.abs(nu.s - P.s) / 80, 0, 1) * 0.5 : 0) + (pursuit ? 0.15 : 0), 0, 1), siren: nu ? { on: true, dist: Math.abs(nu.s - P.s), side: clamp((P.d - nu.d) / 6, -1, 1) * -1, closing: nu.V - P.V } : null });
 		drawHud();
 	}
 	if (mirror.visible) { hero.g.visible = false; frame(P.s, P.d, F2); const yaw = F2.h - P.psi; mirrorCam.position.set(F2.x, F2.y + P.y + 1.25, F2.z); mirrorCam.lookAt(F2.x - Math.sin(yaw) * 30, F2.y + P.y + 0.6, F2.z - Math.cos(yaw) * 30); const fogD = scene.fog.density; renderer.setRenderTarget(mirrorRT); renderer.render(scene, mirrorCam); renderer.setRenderTarget(null); hero.g.visible = true; scene.fog.density = fogD; }
