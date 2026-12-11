@@ -174,13 +174,13 @@ function readInput() {
 	const pads = navigator.getGamepads ? navigator.getGamepads() : []; for (const g of pads) { if (!g) continue; const ax = Math.abs(g.axes[0]) > 0.12 ? g.axes[0] : 0; if (ax) steer = ax; const b = (i) => (g.buttons[i] ? g.buttons[i].value : 0); gas = Math.max(gas, b(7)); brake = Math.max(brake, b(6)); hand = hand || b(1) > 0.5 || b(2) > 0.5; nitro = nitro || b(0) > 0.5 || b(5) > 0.5; break; }
 	if (AUTO) { // a simple driver, for attract mode and for testing the whole run
 		const look = 30 + P.V * 1.3; let best = P.d, cost = 1e9; for (let l = 0; l < LANES; l++) { const c = laneD(l); let block = 0; for (const o of [...traffic, ...blocks]) { const ds = o.s - P.s; if (ds > -4 && ds < look && Math.abs(o.d - c) < 2.7) block = Math.max(block, 1 - ds / look); } const ramp = P.s > KICKER[0] - 200 && P.s < KICKER[1] ? (l === 3 ? -2 : 0) : 0; const k = block * 30 + Math.abs(c - P.d) * 0.25 + ramp; if (k < cost) { cost = k; best = c; } }
-		const kk = curvature(P.s + P.V * 0.35), wantPsi = clamp((best - P.d) * 0.03, -0.1, 0.1), wantYaw = (wantPsi - P.psi) * 3.2 - kk * P.V, lockNow = Math.min(0.55, (GRIP * WB / Math.max(P.V * P.V, 30)) * 1.3);
+		const kk = curvature(P.s + P.V * 0.35), wantPsi = clamp((best - P.d) * 0.03, -0.1, 0.1), wantYaw = (wantPsi - P.psi) * 3.2 - kk * P.V, lockNow = Math.min(0.55, (GRIP * WB / Math.max(P.V * P.V, 30)) * LOCK);
 		steer = clamp((wantYaw * WB / Math.max(P.V, 4)) / lockNow, -1, 1); gas = 1; brake = cornerAhead().brake ? 1 : 0; if (brake) gas = 0; nitro = (P.nitro > 0.6 && Math.abs(kk) < 0.001 && !brake) || (P.s > BASCULE[0] - 500 && P.s < BASCULE[1]); hand = false; }
 	inp.gas = gas; inp.brake = brake; inp.steer = steer; inp.hand = hand; inp.nitro = nitro;
 }
 // Handling. The car has a heading and, separately, a direction of travel. The front wheels turn the heading; the tyres then pull
 // the direction of travel round to match, but only as hard as grip allows. Ask for more than that and the car slides.
-const WB = 2.7, GRIP = 18, POWER = 420, DRAG = 0.000709, GEARS = [0, 19, 31, 43, 55, 67, 79, 92];
+const WB = 2.7, GRIP = 28, LOCK = 1.9, POWER = 420, DRAG = 0.000709, GEARS = [0, 19, 31, 43, 55, 67, 79, 92];
 function stepPlayer(dt) {
 	const k = curvature(P.s), sp = Math.abs(P.V), boosting = inp.nitro && P.nitro > 0.02 && inp.gas > 0 && !P.air;
 	if (boosting) P.nitro = Math.max(0, P.nitro - 0.24 * dt); P.boost += ((boosting ? 1 : 0) - P.boost) * Math.min(1, dt * 7); P.shiftT = Math.max(0, (P.shiftT || 0) - dt);
@@ -194,8 +194,8 @@ function stepPlayer(dt) {
 	let g = P.gear || 1; if (sp > GEARS[g] && g < 7) { g++; P.shiftT = 0.13; sound.shift(); } else if (g > 1 && sp < GEARS[g - 1] * 0.88) g--; P.gear = g;
 	P.rpm = clamp(sp / GEARS[g], 0.12, 1) * (0.7 + 0.3 * inp.gas) + P.boost * 0.06;
 	// steering: lock shrinks with speed so that full lock asks for a little more than the tyres can give
-	const lock = Math.min(0.55, (GRIP * WB / Math.max(sp * sp, 30)) * (inp.hand ? 2.3 : 1.3)), target = inp.steer * lock, unwind = Math.abs(target) < Math.abs(P.delta) || target * P.delta < 0;
-	P.delta = (P.delta || 0) + (target - (P.delta || 0)) * Math.min(1, dt * (unwind ? 10 : 6)); P.steer = clamp(P.delta / Math.max(lock, 1e-4), -1, 1);
+	const lock = Math.min(0.55, (GRIP * WB / Math.max(sp * sp, 30)) * (inp.hand ? 2.6 : LOCK)), target = inp.steer * lock, unwind = Math.abs(target) < Math.abs(P.delta) || target * P.delta < 0;
+	P.delta = (P.delta || 0) + (target - (P.delta || 0)) * Math.min(1, dt * (unwind ? 10 : 3.4)); P.steer = clamp(P.delta / Math.max(lock, 1e-4), -1, 1);
 	const beta = P.psi - P.th, sdot = P.V * Math.cos(P.th) / (1 + k * P.d), sdot0 = sdot;
 	let yaw = (P.V / WB) * P.delta * (P.air ? 0.15 : 1) - beta * (inp.hand ? 0.5 : 1.7) * Math.min(1, sp / 8);       // wheels turn it; it also wants to straighten along its travel
 	if (Math.abs(inp.steer) < 0.05 && !P.air) yaw -= P.psi * 0.3 + k * sdot0 * 0.5;                                       // hands off, it holds its lane through gentle bends; real corners still need you
@@ -213,7 +213,7 @@ function stepPlayer(dt) {
 	if (Math.abs(P.d) > lim) { const side = Math.sign(P.d), vl = P.V * Math.sin(P.th) * side; P.d = side * lim;
 		if (vl > 2.5) { if (vl > 4) { P.hp -= Math.max(0, vl - 8) * 0.3; sound.crash(vl / 22); shake = Math.max(shake, Math.min(0.8, vl / 20)); hitFlash = Math.max(hitFlash, Math.min(1, vl / 26)); combo = 0; } P.V *= 1 - Math.min(0.25, (vl - 2.5) * 0.012); }
 		// the barrier turns you along it instead of holding you: you keep most of your speed and can drive off it
-		if (vl > 0) { P.th = 0; if (P.psi * side > 0) P.psi = 0; P.delta *= 0.6; }
+		if (vl > 0) { P.th = 0; if (P.psi * side > 0) P.psi = 0; if (P.delta * side > 0) P.delta *= 0.9; }
 		if (sp > 8) { P.scrape = 1; P.V -= P.V * 0.14 * dt; frame(P.s, P.d + side * 0.9, F2); fx.sparks(F2.x, F2.y + P.y + 0.5, F2.z, Math.sin(F2.h) * P.V * 0.7, Math.cos(F2.h) * P.V * 0.7, 2); } }
 	// ramps, the gap, and flight
 	const g0 = ground(P.s, P.d);
