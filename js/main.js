@@ -196,9 +196,9 @@ function stepPlayer(dt) {
 	// steering: lock shrinks with speed so that full lock asks for a little more than the tyres can give
 	const lock = Math.min(0.55, (GRIP * WB / Math.max(sp * sp, 30)) * (inp.hand ? 2.3 : 1.3)), target = inp.steer * lock, unwind = Math.abs(target) < Math.abs(P.delta) || target * P.delta < 0;
 	P.delta = (P.delta || 0) + (target - (P.delta || 0)) * Math.min(1, dt * (unwind ? 10 : 6)); P.steer = clamp(P.delta / Math.max(lock, 1e-4), -1, 1);
-	const beta = P.psi - P.th, sdot = P.V * Math.cos(P.th) / (1 + k * P.d);
+	const beta = P.psi - P.th, sdot = P.V * Math.cos(P.th) / (1 + k * P.d), sdot0 = sdot;
 	let yaw = (P.V / WB) * P.delta * (P.air ? 0.15 : 1) - beta * (inp.hand ? 0.5 : 1.7) * Math.min(1, sp / 8);       // wheels turn it; it also wants to straighten along its travel
-	if (Math.abs(inp.steer) < 0.05 && !P.air) yaw -= P.psi * 0.25;                                                        // a very light hand keeping it parallel to the road
+	if (Math.abs(inp.steer) < 0.05 && !P.air) yaw -= P.psi * 0.3 + k * sdot0 * 0.5;                                       // hands off, it holds its lane through gentle bends; real corners still need you
 	P.psi += (yaw + k * sdot) * dt; P.th += k * sdot * dt;
 	const grip = P.air ? 1.5 : inp.hand ? GRIP * 0.38 : GRIP, maxTurn = grip / Math.max(sp, 5), want = beta * 9, turn = clamp(want, -maxTurn, maxTurn); P.th += turn * dt;
 	P.slide = P.air ? 0 : clamp((Math.abs(want) - maxTurn) / maxTurn, 0, 1) * Math.min(1, sp / 15); P.latG = turn * sp / GRIP;
@@ -211,10 +211,10 @@ function stepPlayer(dt) {
 	// walls
 	const lim = ROADW - P.wid / 2 - 0.05; P.scrape = Math.max(0, P.scrape - dt * 4);
 	if (Math.abs(P.d) > lim) { const side = Math.sign(P.d), vl = P.V * Math.sin(P.th) * side; P.d = side * lim;
-		if (vl > 1.5) { if (vl > 3) { P.hp -= Math.max(0, vl - 7) * 0.3; sound.crash(vl / 22); shake = Math.max(shake, Math.min(0.8, vl / 20)); hitFlash = Math.max(hitFlash, Math.min(1, vl / 26)); combo = 0; } P.V *= 1 - Math.min(0.3, vl * 0.014); }
+		if (vl > 2.5) { if (vl > 4) { P.hp -= Math.max(0, vl - 8) * 0.3; sound.crash(vl / 22); shake = Math.max(shake, Math.min(0.8, vl / 20)); hitFlash = Math.max(hitFlash, Math.min(1, vl / 26)); combo = 0; } P.V *= 1 - Math.min(0.25, (vl - 2.5) * 0.012); }
 		// the barrier turns you along it instead of holding you: you keep most of your speed and can drive off it
-		if (vl > 0) { P.th = -side * 0.01; P.psi = P.psi * side > 0 ? side * Math.min(Math.abs(P.psi), 0.04) : P.psi; P.delta *= 0.6; }
-		if (sp > 8) { P.scrape = 1; P.V -= P.V * 0.22 * dt; frame(P.s, P.d + side * 0.9, F2); fx.sparks(F2.x, F2.y + P.y + 0.5, F2.z, Math.sin(F2.h) * P.V * 0.7, Math.cos(F2.h) * P.V * 0.7, 2); } }
+		if (vl > 0) { P.th = 0; if (P.psi * side > 0) P.psi = 0; P.delta *= 0.6; }
+		if (sp > 8) { P.scrape = 1; P.V -= P.V * 0.14 * dt; frame(P.s, P.d + side * 0.9, F2); fx.sparks(F2.x, F2.y + P.y + 0.5, F2.z, Math.sin(F2.h) * P.V * 0.7, Math.cos(F2.h) * P.V * 0.7, 2); } }
 	// ramps, the gap, and flight
 	const g0 = ground(P.s, P.d);
 	if (P.air) { P.vy -= 24 * dt; P.y += P.vy * dt; P.airT += dt;
